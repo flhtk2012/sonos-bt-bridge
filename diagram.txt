@@ -1,0 +1,17 @@
+sono-bt-bridge/
+├── .github/
+│   └── workflows/
+│       └── build.yml          # Multi-arch build & push to ghcr.io
+├── src/
+│   └── main.py                # Event-driven BlueZ + Sonos + SQLite WAL + API
+├── webapp/
+│   └── ROOT/
+│       ├── index.jsp          # User controls UI
+│       └── setup.jsp          # House & Sonos discovery UI
+├── .dockerignore              # Keeps .env, .git, and local DBs out of Docker image
+├── .gitignore                 # Keeps *.env (except .env.example) out of public GitHub
+├── .env.example               # Safe template with placeholder variables ONLY
+├── Dockerfile                 # Multi-arch image definition
+├── docker-compose.yml         # 100% variable-driven Portainer stack
+├── entrypoint.sh              # Non-root dockeruser drop & daemon launcher
+└── README.md                  # Multi-site deployment & backup guide

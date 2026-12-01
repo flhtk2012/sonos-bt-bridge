@@ -1,0 +1,14 @@
+# Ignore all real site environment files (only .env.example is tracked)
+.env
+*.env
+!.env.example
+
+# Ignore local runtime state or test artifacts
+data/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
