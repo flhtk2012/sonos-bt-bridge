@@ -1,30 +1,44 @@
-FROM debian:bookworm-slim
-
 ENV DEBIAN_FRONTEND=noninteractive
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bluez pulseaudio pulseaudio-module-bluetooth pulseaudio-utils \
-    dbus avahi-daemon avahi-utils ffmpeg gosu \
-    python3 python3-dbus python3-gi python3-pip \
-    openjdk-17-jre-headless tomcat10 curl ca-certificates \
-    && pip3 install --break-system-packages soco flask \
+    python3 \
+    python3-pip \
+    python3-dbus \
+    python3-gi \
+    bluez \
+    bluez-alsa-utils \
+    pulseaudio \
+    pulseaudio-module-bluetooth \
+    ffmpeg \
+    avahi-daemon \
+    dbus \
+    curl \
+    wget \
+    gosu \
+    libncurses6 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -f -g 100 users && \
-    useradd -u 1000 -g 100 -m -s /bin/bash dockeruser && \
-    usermod -aG bluetooth,audio dockeruser && \
-    mkdir -p /opt/sonos-bridge /opt/tomcat-base/conf /opt/tomcat-base/logs /opt/tomcat-base/temp /opt/tomcat-base/webapps/ROOT /opt/tomcat-base/work /data/config && \
-    cp -r /etc/tomcat10/* /opt/tomcat-base/conf/ && \
-    chown -R 1000:100 /opt/sonos-bridge /opt/tomcat-base /data
+# Install Apache Tomcat 10
+ENV CATALINA_HOME=/opt/tomcat
+ENV TOMCAT_VERSION=10.1.34
+RUN mkdir -p $CATALINA_HOME && \
+    wget -qO- "https://apache.org{TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" \
+    | tar -xz --strip-components=1 -C $CATALINA_HOME && \
+    rm -rf $CATALINA_HOME/webapps/*
 
-COPY webapp/ROOT/ /opt/tomcat-base/webapps/ROOT/
-COPY src/ /opt/sonos-bridge/src/
-COPY entrypoint.sh /opt/sonos-bridge/entrypoint.sh
-RUN chmod 755 /opt/sonos-bridge/entrypoint.sh && \
-    chown -R 1000:100 /opt/sonos-bridge /opt/tomcat-base
+# Install Python dependencies
+RUN pip3 install --no-cache-dir flask flask-cors soco
 
-STOPSIGNAL SIGTERM
+# Create non-root user matching OMV defaults
+RUN groupadd -g 100 -f users && \
+    useradd -u 1000 -g 100 -M -s /bin/bash dockeruser || true
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -fsS "http://127.0.0.1:${STREAM_PORT:-8095}/api/health" && curl -fsS "http://127.0.0.1:${TOMCAT_PORT:-8088}/" >/dev/null || exit 1
+# Copy application files
+COPY webapp/ROOT $CATALINA_HOME/webapps/ROOT
+COPY src/ /app/
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
-ENTRYPOINT ["/opt/sonos-bridge/entrypoint.sh"]
+EXPOSE 8088 8095
+
+ENTRYPOINT ["/entrypoint.sh"]
