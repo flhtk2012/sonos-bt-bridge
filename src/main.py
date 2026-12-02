@@ -6,6 +6,8 @@ os.environ["PULSE_RUNTIME_PATH"] = "/var/run/pulse"
 import dbus, dbus.service, dbus.mainloop.glib
 from gi.repository import GLib
 from flask import Flask, jsonify, request, Response
+from flask_cors import CORS
+
 import soco
 
 CONFIG_PATH = "/data/config/settings.json"
@@ -244,26 +246,18 @@ def start_dbus_loop():
 
 app = Flask(__name__)
 
-
-@app.after_request
-def add_cors(resp):
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    return resp
+app = Flask(__name__)
+CORS(app)
 
 
-@app.route("/api/health")
-def api_health():
-    return jsonify({"status": "ok"})
-
-
-@app.route("/bt.mp3")
+@app.route("/stream.mp3")
 def stream_mp3():
     def generate():
         cmd = [
-            "ffmpeg", "-loglevel", "error", "-f", "pulse",
-            "-i", "SonosVirtualSink.monitor",
-            "-ac", "2", "-ar", "44100", "-b:a", "192k", "-f", "mp3", "pipe:1",
+            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            "-f", "pulse", "-i", "SonosVirtualSink.monitor",
+            "-ac", "2", "-ar", "44100", "-b:a", "192k",
+            "-f", "mp3", "pipe:1"
         ]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         try:
@@ -274,41 +268,29 @@ def stream_mp3():
                 yield chunk
         finally:
             proc.terminate()
+            proc.wait()
 
-    return Response(
-        generate(),
-        mimetype="audio/mpeg",
-        headers={"Cache-Control": "no-cache"},
-    )
+    return Response(generate(), mimetype="audio/mpeg")
 
 
 @app.route("/api/status")
 def api_status():
-    try:
-        ap = dbus.Interface(
-            dbus.SystemBus().get_object("org.bluez", ADAPTER_PATH),
-            "org.freedesktop.DBus.Properties",
-        )
-        STATE["powered"] = bool(ap.Get("org.bluez.Adapter1", "Powered"))
-    except Exception:
-        STATE["powered"] = False
-    connected, saved = get_bt_devices()
-    first_ip = next(iter(CFG.get("rooms", {})), "8.8.8.8")
-    lan_ip = get_lan_ip(first_ip)
+    active, saved = get_bt_devices()
+    lan_ip = get_lan_ip()
     return jsonify({
-        "device": connected,
-        "saved_devices": saved,
-        "config": CFG,
         "state": STATE,
-        "adapter": BT_ADAPTER,
-        "lan_ip": lan_ip,
-        "mdns_url": f"http://{CFG.get('hostname', BRIDGE_HOSTNAME)}.local:{TOMCAT_PORT}/",
-        "ip_url": f"http://{lan_ip}:{TOMCAT_PORT}/",
+        "config": CFG,
+        "device": active,
+        "saved_devices": saved,
+        "mdns_url": f"http://{CFG['hostname']}.local:{TOMCAT_PORT}",
+        "ip_url": f"http://{lan_ip}:{TOMCAT_PORT}",
     })
+
+
 @app.route("/api/discover")
 def api_discover():
     found = []
-    zones = soco.discover(timeout=4) or set()
+    zones = soco.discover(timeout=5, interface_addr=get_lan_ip()) or set()
     for z in sorted(zones, key=lambda s: s.player_name):
         found.append({
             "ip": z.ip_address,
@@ -316,8 +298,6 @@ def api_discover():
             "model": z.speaker_info.get("model_name", "Sonos"),
         })
     return jsonify({"speakers": found})
-
-
 @app.route("/api/control", methods=["POST"])
 def api_control():
     data = request.json or {}
@@ -370,22 +350,6 @@ def api_control():
         if STATE["playing"]:
             apply_sonos_playback(True)
     if STATE["playing"] and action == "room":
-        apply_sonos_playback(True)
-    return jsonify({"status": "ok"})
-
-
-@app.route("/api/config", methods=["POST"])
-def api_config():
-    data = request.json or {}
-    if "hostname" in data and data["hostname"].strip():
-        CFG["hostname"] = data["hostname"].strip()
-    if "rooms" in data:
-        CFG["rooms"] = data["rooms"]
-    save_config()
-    
-    if STATE["powered"]:
-        configure_adapter(True)
-    if STATE["playing"]:
         apply_sonos_playback(True)
     return jsonify({"status": "ok"})
 
