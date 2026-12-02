@@ -1,11 +1,14 @@
 import os, sys, json, time, signal, socket, threading, subprocess
+
+os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/run/dbus/system_bus_socket"
+os.environ["PULSE_RUNTIME_PATH"] = "/var/run/pulse"
+
 import dbus, dbus.service, dbus.mainloop.glib
 from gi.repository import GLib
 from flask import Flask, jsonify, request, Response
 import soco
 
 CONFIG_PATH = "/data/config/settings.json"
-os.environ["PULSE_RUNTIME_PATH"] = "/var/run/pulse"
 
 BRIDGE_HOSTNAME = os.getenv("BRIDGE_HOSTNAME", "sonos-bridge")
 BT_ADAPTER = os.getenv("BT_ADAPTER", "hci0")

@@ -1,6 +1,6 @@
 services:
   sonos-bridge:
-    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.5}
+    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.6}
     container_name: sonos-bridge
     restart: unless-stopped
     stop_grace_period: 15s
