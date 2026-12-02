@@ -131,6 +131,11 @@ class AutoPairAgent(dbus.service.Object):
 
 
 def configure_adapter(power_on):
+    if power_on:
+        subprocess.run(["rfkill", "unblock", "bluetooth"], check=False)
+        subprocess.run(["hciconfig", BT_ADAPTER, "up"], check=False)
+        time.sleep(0.3)
+
     try:
         if power_on:
             subprocess.run(["rfkill", "unblock", "bluetooth"], check=False)
@@ -253,16 +258,10 @@ def start_dbus_loop():
     mainloop = GLib.MainLoop()
     mainloop.run()
 
-
-app = Flask(__name__)
-
 app = Flask(__name__)
 CORS(app)
 
 @app.route("/bt.mp3")
-@app.route("/stream.mp3")
-def stream_mp3():
-
 @app.route("/stream.mp3")
 def stream_mp3():
     def generate():
