@@ -131,19 +131,29 @@ class AutoPairAgent(dbus.service.Object):
 
 
 def configure_adapter(power_on):
-    bus = dbus.SystemBus()
-    ap = dbus.Interface(
-        bus.get_object("org.bluez", ADAPTER_PATH),
-        "org.freedesktop.DBus.Properties",
-    )
-    ap.Set("org.bluez.Adapter1", "Alias", dbus.String(CFG.get("hostname", BRIDGE_HOSTNAME)))
-    ap.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(power_on))
-    if power_on:
-        ap.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
-        ap.Set("org.bluez.Adapter1", "PairableTimeout", dbus.UInt32(0))
-        ap.Set("org.bluez.Adapter1", "Discoverable", dbus.Boolean(CFG.get("guest_pairing", True)))
-        ap.Set("org.bluez.Adapter1", "Pairable", dbus.Boolean(True))
-    STATE["powered"] = power_on
+    try:
+        if power_on:
+            subprocess.run(["rfkill", "unblock", "bluetooth"], check=False)
+            subprocess.run(["hciconfig", BT_ADAPTER, "up"], check=False)
+            time.sleep(0.3)
+        bus = dbus.SystemBus()
+        ap = dbus.Interface(
+            bus.get_object("org.bluez", ADAPTER_PATH),
+            "org.freedesktop.DBus.Properties",
+        )
+        ap.Set("org.bluez.Adapter1", "Alias", dbus.String(CFG.get("hostname", BRIDGE_HOSTNAME)))
+        ap.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(power_on))
+        if power_on:
+            ap.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
+            ap.Set("org.bluez.Adapter1", "PairableTimeout", dbus.UInt32(0))
+            ap.Set("org.bluez.Adapter1", "Discoverable", dbus.Boolean(CFG.get("guest_pairing", True)))
+            ap.Set("org.bluez.Adapter1", "Pairable", dbus.Boolean(True))
+        STATE["powered"] = power_on
+        print(f"Adapter {BT_ADAPTER} powered={power_on}", flush=True)
+    except Exception as e:
+        print(f"Adapter {BT_ADAPTER} power error: {e}", flush=True)
+        raise
+
 
 
 def get_bt_devices():
@@ -249,6 +259,9 @@ app = Flask(__name__)
 app = Flask(__name__)
 CORS(app)
 
+@app.route("/bt.mp3")
+@app.route("/stream.mp3")
+def stream_mp3():
 
 @app.route("/stream.mp3")
 def stream_mp3():
