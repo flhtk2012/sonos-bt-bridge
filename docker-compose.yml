@@ -1,6 +1,6 @@
 services:
   sonos-bridge:
-    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.4}
+    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.5}
     container_name: sonos-bridge
     restart: unless-stopped
     stop_grace_period: 15s
@@ -21,7 +21,7 @@ services:
     volumes:
       - ${APP_FOLDER}/config:/data/config
       - ${APP_FOLDER}/bluetooth:/var/lib/bluetooth
-      - /var/run/dbus:/var/run/dbus
+      - /run/dbus:/run/dbus
       - /etc/localtime:/etc/localtime:ro
     logging:
       driver: json-file

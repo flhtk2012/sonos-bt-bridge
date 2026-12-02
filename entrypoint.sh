@@ -8,7 +8,7 @@ BRIDGE_HOSTNAME=${BRIDGE_HOSTNAME:-sonos-bridge}
 groupmod -o -g "$PGID" users 2>/dev/null || true
 usermod -o -u "$PUID" -g "$PGID" dockeruser 2>/dev/null || true
 
-mkdir -p /data/config /var/lib/bluetooth /var/run/dbus
+mkdir -p /data/config /var/lib/bluetooth
 chown -R "$PUID:$PGID" /data/config /app /opt/tomcat
 
 BT_PID=""

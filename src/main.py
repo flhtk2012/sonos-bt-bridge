@@ -5,6 +5,7 @@ from flask import Flask, jsonify, request, Response
 import soco
 
 CONFIG_PATH = "/data/config/settings.json"
+os.environ["PULSE_RUNTIME_PATH"] = "/var/run/pulse"
 
 BRIDGE_HOSTNAME = os.getenv("BRIDGE_HOSTNAME", "sonos-bridge")
 BT_ADAPTER = os.getenv("BT_ADAPTER", "hci0")
@@ -35,8 +36,7 @@ signal.signal(signal.SIGINT, graceful_shutdown)
 
 
 def setup_pulseaudio():
-    subprocess.run(["pulseaudio", "--check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run(["pulseaudio", "--start", "--exit-idle-time=-1"], check=False)
+    subprocess.run(["pulseaudio", "--system", "--daemonize", "--disallow-exit", "--exit-idle-time=-1"], check=False)
     time.sleep(1)
     sinks = subprocess.run(["pactl", "list", "short", "sinks"], capture_output=True, text=True).stdout
     if "SonosVirtualSink" not in sinks:
