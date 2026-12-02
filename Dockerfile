@@ -1,11 +1,12 @@
-FROM eclipse-temurin:17-jre-bookworm
+FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jre-headless \
     python3 python3-pip python3-dbus python3-gi \
     bluez pulseaudio pulseaudio-module-bluetooth \
-    ffmpeg avahi-daemon dbus curl wget gosu libncurses6 \
+    ffmpeg avahi-daemon dbus curl wget gosu libncurses6 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 ENV CATALINA_HOME=/opt/tomcat
