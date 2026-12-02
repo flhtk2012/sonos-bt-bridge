@@ -1,10 +1,10 @@
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:17-jre-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip python3-dbus python3-gi \
-    bluez bluez-alsa-utils pulseaudio pulseaudio-module-bluetooth \
+    bluez pulseaudio pulseaudio-module-bluetooth \
     ffmpeg avahi-daemon dbus curl wget gosu libncurses6 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -18,7 +18,7 @@ RUN mkdir -p $CATALINA_HOME && \
     | tar -xz --strip-components=1 -C $CATALINA_HOME && \
     rm -rf $CATALINA_HOME/webapps/*
 
-RUN pip3 install --no-cache-dir flask flask-cors soco
+RUN pip3 install --no-cache-dir --break-system-packages flask flask-cors soco
 
 RUN groupadd -g 100 -f users && \
     useradd -u 1000 -g 100 -M -s /bin/bash dockeruser || true

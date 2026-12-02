@@ -1,20 +1,17 @@
 services:
   sonos-bridge:
-    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.2}
+    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.0.3}
     container_name: sonos-bridge
     restart: unless-stopped
     stop_grace_period: 15s
     network_mode: host
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-    devices:
-      - /dev/bus/usb:/dev/bus/usb
+    privileged: true
     environment:
       TZ: ${TZ:-America/New_York}
       PUID: ${PUID:-1000}
       PGID: ${PGID:-100}
       BRIDGE_HOSTNAME: ${BRIDGE_HOSTNAME:-sonos-bridge}
+      BT_ADAPTER: ${BT_ADAPTER:-hci0}
       TOMCAT_PORT: ${TOMCAT_PORT:-8088}
       STREAM_PORT: ${STREAM_PORT:-8095}
       SONOS_DEFAULT_IP: ${SONOS_DEFAULT_IP}
@@ -24,6 +21,7 @@ services:
     volumes:
       - ${APP_FOLDER}/config:/data/config
       - ${APP_FOLDER}/bluetooth:/var/lib/bluetooth
+      - /var/run/dbus:/var/run/dbus
       - /etc/localtime:/etc/localtime:ro
     logging:
       driver: json-file
