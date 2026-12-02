@@ -10,10 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ENV CATALINA_HOME=/opt/tomcat
 ENV TOMCAT_VER=10.1.34
-ENV TOMCAT_BASE=https://apache.org
+ENV TOMCAT_HOST=archive.apache.org
+ENV TOMCAT_PATH=dist/tomcat/tomcat-10
 
 RUN mkdir -p $CATALINA_HOME && \
-    wget -qO- "${TOMCAT_BASE}/v${TOMCAT_VER}/bin/apache-tomcat-${TOMCAT_VER}.tar.gz" \
+    wget -qO- "https://${TOMCAT_HOST}/${TOMCAT_PATH}/v${TOMCAT_VER}/bin/apache-tomcat-${TOMCAT_VER}.tar.gz" \
     | tar -xz --strip-components=1 -C $CATALINA_HOME && \
     rm -rf $CATALINA_HOME/webapps/*
 
