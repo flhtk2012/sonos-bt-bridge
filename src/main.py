@@ -315,7 +315,6 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
     try:
         connected, _ = get_bt_devices()
         if is_conn and connected:
-            enforce_audio_only(connected.get("path"))
             route_bt_audio()
             if not STATE["playing"]:
                 apply_sonos_playback(True)
