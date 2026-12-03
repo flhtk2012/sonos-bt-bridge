@@ -203,30 +203,6 @@ def get_bt_devices():
     return connected, saved
 
 
-CALL_UUIDS = (
-    "0000111e-0000-1000-8000-00805f9b34fb",
-    "0000111f-0000-1000-8000-00805f9b34fb",
-    "00001108-0000-1000-8000-00805f9b34fb",
-)
-
-
-def enforce_audio_only(dev_path):
-    if not dev_path:
-        return
-    try:
-        dev = dbus.Interface(
-            dbus.SystemBus().get_object("org.bluez", dev_path),
-            "org.bluez.Device1",
-        )
-        for uuid in CALL_UUIDS:
-            try:
-                dev.DisconnectProfile(uuid)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
 def apply_sonos_playback(start=True):
     rooms = CFG.get("rooms", {})
     active = [r for r in rooms.values() if r.get("enabled")]
