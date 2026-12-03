@@ -4,59 +4,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SonosNetStreamer Controls</title>
+  <title>Sonos Speakers</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
     .wrap { max-width: 560px; margin: 0 auto; }
     nav { display: flex; gap: 12px; margin-bottom: 18px; }
-    nav a { color: #94a3b8; text-decoration: none; padding: 8px 14px; border-radius: 8px; background: #1e293b; font-weight: 600; }
+    nav a { color: #94a3b8; text-decoration: none; padding: 9px 16px; border-radius: 8px; background: #1e293b; font-weight: 600; }
     nav a.active { background: #0284c7; color: #fff; }
-    .card { background: #1e293b; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+    .card { background: #1e293b; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
     .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
-    button { background: #ef4444; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+    .on { background: #166534; color: #bbf7d0; }
+    .off { background: #334155; color: #cbd5e1; }
     input[type=range] { width: 100%; accent-color: #38bdf8; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #334155; }
-    .badge.on { background: #16a34a; }
-    .badge.off { background: #64748b; }
+    button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button.save { background: #16a34a; width: 100%; margin-top: 10px; padding: 10px; }
+    details { margin-top: 8px; }
+    summary { cursor: pointer; color: #38bdf8; font-weight: 600; padding: 4px 0; }
   </style>
 </head>
 <body>
 <div class="wrap">
   <nav>
-    <a href="index.jsp" class="active">User Controls</a>
-    <a href="setup.jsp">House &amp; Sonos Setup</a>
+    <a href="index.jsp" class="active">Sonos Speakers</a>
+    <a href="setup.jsp">Bluetooth</a>
   </nav>
 
   <div class="card">
-    <div class="row" style="border-bottom:1px solid #334155;padding-bottom:12px;">
-      <span><strong>Bluetooth Radio Power</strong></span>
-      <input type="checkbox" id="powerChk" onchange="cmd({action:'power',enabled:this.checked})" />
-    </div>
     <div class="row">
-      <strong>Status</strong>
-      <span id="btBadge" class="badge off">Radio Off</span>
+      <strong>Active Speakers &amp; Volume</strong>
+      <span id="statusBadge" class="badge off">Idle</span>
     </div>
-    <div class="row">
-      <span id="btDetail" style="color:#cbd5e1;font-size:0.9rem;">Turn Bluetooth Radio Power ON to begin</span>
-      <button id="kickBtn" onclick="cmd({action:'disconnect'})" style="display:none;">Disconnect</button>
-    </div>
-    <div class="row" style="margin-top:14px;border-top:1px solid #334155;padding-top:12px;">
-      <span>Allow Guest Pairing</span>
-      <input type="checkbox" id="guestChk" onchange="cmd({action:'toggle_guest',enabled:this.checked})" />
-    </div>
+    <div id="roomList" style="color:#94a3b8;font-size:0.9rem;">Loading speakers...</div>
   </div>
 
   <div class="card">
-    <strong>Sonos Speakers</strong>
-    <div id="roomsList" style="margin-top:12px;color:#94a3b8;">Loading speakers...</div>
+    <details id="discoverPanel">
+      <summary>+ Add / Scan Speakers</summary>
+      <div class="row" style="margin-top:12px;">
+        <span style="color:#94a3b8;font-size:0.88rem;">Discover Sonos players on your network</span>
+        <button id="scanBtn" onclick="scanSonos()">Scan Network</button>
+      </div>
+      <div id="scanResults"></div>
+      <button id="saveScanBtn" class="save" style="display:none;" onclick="saveScannedRooms()">Save Selected Speakers</button>
+    </details>
   </div>
 </div>
 
 <script>
-const STREAM_PORT = "<%= System.getenv("STREAM_PORT") != null ? System.getenv("STREAM_PORT") : "8095" %>";
-const API = `http://${window.location.hostname}:${STREAM_PORT}/api`;
+const API = `${window.location.protocol}//${window.location.hostname}:8095/api`;
+let savedRooms = {};
+let discoveredRooms = [];
 
-async function cmd(payload) {
+async function apiPost(payload) {
   await fetch(`${API}/control`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -65,60 +65,78 @@ async function cmd(payload) {
   refresh();
 }
 
-async function refresh() {
-  try {
-    const res = await fetch(`${API}/status`);
-    const d = await res.json();
-    const pwr = d.state.powered;
-    document.getElementById('powerChk').checked = pwr;
-    document.getElementById('guestChk').checked = d.config.guest_pairing;
-
-    const badge = document.getElementById('btBadge');
-    const detail = document.getElementById('btDetail');
-    const kick = document.getElementById('kickBtn');
-
-    if (!pwr) {
-      badge.innerText = 'Radio Off';
-      badge.className = 'badge off';
-      detail.innerHTML = `Turn Bluetooth Radio Power ON to broadcast <b>${d.config.hostname}</b>`;
-      kick.style.display = 'none';
-    } else if (d.device) {
-      badge.innerText = 'Connected';
-      badge.className = 'badge on';
-      detail.innerText = `${d.device.name} (${d.device.mac})`;
-      kick.style.display = 'inline-block';
-    } else {
-      badge.innerText = 'Discoverable';
-      badge.className = 'badge';
-      detail.innerHTML = `Pair any phone to <b>${d.config.hostname}</b>`;
-      kick.style.display = 'none';
-    }
-
-    const speakers = Object.values(d.config.rooms || {});
-    const container = document.getElementById('roomsList');
-    if (speakers.length === 0) {
-      container.innerHTML = 'No Sonos speakers configured yet. Open <a href="setup.jsp" style="color:#38bdf8;">House &amp; Sonos Setup</a> to scan.';
-      return;
-    }
-
-    container.innerHTML = speakers.map(s => {
-      const safeId = s.ip.replace(/\./g, '_');
-      return `
-        <div style="margin-top:14px;">
-          <div class="row">
-            <label>
-              <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="cmd({action:'room',ip:'${s.ip}',enabled:this.checked})" />
-              <b>${s.name}</b> <span style="color:#64748b;font-size:0.8rem;">(${s.ip})</span>
-            </label>
-            <span id="vol_${safeId}">${s.volume}%</span>
-          </div>
-          <input type="range" min="0" max="80" value="${s.volume}"
-            oninput="document.getElementById('vol_${safeId}').innerText=this.value+'%'"
-            onchange="cmd({action:'room',ip:'${s.ip}',volume:this.value})" />
+function renderActiveRooms(rooms) {
+  const keys = Object.keys(rooms || {});
+  const el = document.getElementById('roomList');
+  if (!keys.length) {
+    el.innerHTML = 'No speakers configured yet. Expand <b>+ Add / Scan Speakers</b> below.';
+    document.getElementById('discoverPanel').open = true;
+    return;
+  }
+  el.innerHTML = keys.map(ip => {
+    const r = rooms[ip];
+    return `
+      <div style="margin-top:14px;border-top:1px solid #334155;padding-top:12px;">
+        <div class="row">
+          <label><input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="apiPost({action:'room',ip:'${ip}',enabled:this.checked})" /> <b>${r.name}</b></label>
+          <span id="vol_${ip}">${r.volume}%</span>
         </div>
-      `;
+        <input type="range" min="0" max="100" value="${r.volume}"
+          oninput="document.getElementById('vol_${ip}').innerText=this.value+'%'"
+          onchange="apiPost({action:'room',ip:'${ip}',volume:this.value})" />
+      </div>`;
+  }).join('');
+}
+
+async function scanSonos() {
+  const btn = document.getElementById('scanBtn');
+  btn.innerText = 'Scanning...';
+  const res = await fetch(`${API}/discover`);
+  const d = await res.json();
+  discoveredRooms = d.speakers || [];
+  const box = document.getElementById('scanResults');
+  if (!discoveredRooms.length) {
+    box.innerHTML = '<div style="color:#94a3b8;margin-top:8px;">No Sonos speakers found.</div>';
+  } else {
+    box.innerHTML = discoveredRooms.map(s => {
+      const prev = savedRooms[s.ip];
+      const chk = prev ? prev.enabled : true;
+      return `<div class="row" style="border-top:1px solid #334155;padding-top:8px;">
+        <label><input type="checkbox" class="scanChk" data-ip="${s.ip}" data-name="${s.name}" ${chk ? 'checked' : ''} /> <b>${s.name}</b></label>
+        <span style="color:#64748b;font-size:0.82rem;">${s.model}</span>
+      </div>`;
     }).join('');
-  } catch (e) {}
+    document.getElementById('saveScanBtn').style.display = 'block';
+  }
+  btn.innerText = 'Scan Network';
+}
+
+async function saveScannedRooms() {
+  const updated = {};
+  document.querySelectorAll('.scanChk').forEach(chk => {
+    const ip = chk.dataset.ip;
+    const prev = savedRooms[ip] || { volume: 35 };
+    updated[ip] = { ip: ip, name: chk.dataset.name, enabled: chk.checked, volume: prev.volume };
+  });
+  await apiPost({ action: 'save_setup', rooms: updated });
+  document.getElementById('discoverPanel').open = false;
+}
+
+async function refresh() {
+  const res = await fetch(`${API}/status`);
+  const d = await res.json();
+  savedRooms = d.config.rooms || {};
+  const badge = document.getElementById('statusBadge');
+  if (d.state.playing && d.device) {
+    badge.className = 'badge on';
+    badge.innerText = `Streaming: ${d.device.name}`;
+  } else {
+    badge.className = 'badge off';
+    badge.innerText = 'Idle';
+  }
+  if (!document.querySelector('input[type=range]:active')) {
+    renderActiveRooms(savedRooms);
+  }
 }
 refresh();
 setInterval(refresh, 3000);

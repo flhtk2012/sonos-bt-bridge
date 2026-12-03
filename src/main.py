@@ -130,6 +130,33 @@ class AutoPairAgent(dbus.service.Object):
     @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
     def RequestAuthorization(self, device):
         self._trust(device)
+AVAHI_PROCS = []
+
+
+def publish_mdns():
+    global AVAHI_PROCS
+    for p in AVAHI_PROCS:
+        try:
+            p.terminate()
+            p.wait(timeout=2)
+        except Exception:
+            pass
+    AVAHI_PROCS = []
+    lan_ip = get_lan_ip()
+    web_host = CFG.get("web_hostname", "sonos").strip() or "sonos"
+    bt_name = CFG.get("hostname", BRIDGE_HOSTNAME).strip() or BRIDGE_HOSTNAME
+    try:
+        AVAHI_PROCS.append(
+            subprocess.Popen(["avahi-publish", "-a", "-R", f"{web_host}.local", lan_ip])
+        )
+        AVAHI_PROCS.append(
+            subprocess.Popen([
+                "avahi-publish", "-s", bt_name, "_http._tcp",
+                str(TOMCAT_PORT), "path=/"
+            ])
+        )
+    except Exception as e:
+        print("Avahi publish note:", e, flush=True)
 
 def configure_adapter(power_on):
     bus = dbus.SystemBus()
@@ -176,11 +203,43 @@ def get_bt_devices():
     return connected, saved
 
 
+CALL_UUIDS = (
+    "0000111e-0000-1000-8000-00805f9b34fb",
+    "0000111f-0000-1000-8000-00805f9b34fb",
+    "00001108-0000-1000-8000-00805f9b34fb",
+)
+
+
+def enforce_audio_only(dev_path):
+    if not dev_path:
+        return
+    try:
+        dev = dbus.Interface(
+            dbus.SystemBus().get_object("org.bluez", dev_path),
+            "org.bluez.Device1",
+        )
+        for uuid in CALL_UUIDS:
+            try:
+                dev.DisconnectProfile(uuid)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
 def apply_sonos_playback(start=True):
     rooms = CFG.get("rooms", {})
     active = [r for r in rooms.values() if r.get("enabled")]
+    inactive = [r for r in rooms.values() if not r.get("enabled")]
+    for r in inactive:
+        try:
+            spk = soco.SoCo(r["ip"])
+            spk.unjoin()
+            spk.stop()
+        except Exception:
+            pass
     if not active or not start:
-        for r in rooms.values():
+        for r in active:
             try:
                 soco.SoCo(r["ip"]).stop()
             except Exception:
@@ -188,40 +247,65 @@ def apply_sonos_playback(start=True):
         STATE["playing"] = False
         return
     lan_ip = get_lan_ip(active[0]["ip"])
-    coord = soco.SoCo(active[0]["ip"]).group.coordinator
+    stream_url = f"x-rincon-mp3radio://{lan_ip}:{STREAM_PORT}/bt.mp3"
+    coord = None
     for r in active:
-        spk = soco.SoCo(r["ip"])
-        if spk.ip_address != coord.ip_address:
-            try:
+        try:
+            c = soco.SoCo(r["ip"]).group.coordinator
+            if c.ip_address in {x["ip"] for x in active}:
+                info = c.get_current_track_info()
+                if stream_url in info.get("uri", ""):
+                    coord = c
+                    break
+        except Exception:
+            pass
+    need_play = coord is None
+    if coord is None:
+        coord = soco.SoCo(active[0]["ip"])
+        try:
+            coord.unjoin()
+        except Exception:
+            pass
+    for r in active:
+        try:
+            spk = soco.SoCo(r["ip"])
+            if spk.ip_address != coord.ip_address and spk.group.coordinator.ip_address != coord.ip_address:
                 spk.join(coord)
-            except Exception:
-                pass
-        spk.mute = False
-        spk.volume = int(r.get("volume", DEFAULT_VOL))
-    coord.play_uri(
-        f"x-rincon-mp3radio://{lan_ip}:{STREAM_PORT}/bt.mp3",
-        title=CFG.get("hostname", BRIDGE_HOSTNAME),
-    )
+            spk.mute = False
+            spk.volume = int(r.get("volume", DEFAULT_VOL))
+        except Exception:
+            pass
+    if need_play:
+        coord.play_uri(stream_url, title=CFG.get("hostname", BRIDGE_HOSTNAME))
     STATE["playing"] = True
 
 
 def route_bt_audio():
-    time.sleep(1.0)
     mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
     for line in mods.splitlines():
         if "module-loopback" in line:
             subprocess.run(["pactl", "unload-module", line.split()[0]], check=False)
-    sources = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True).stdout
-    for line in sources.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[1].startswith("bluez_source."):
-            subprocess.run([
-                "pactl", "load-module", "module-loopback",
-                f"source={parts[1]}",
-                "sink=SonosVirtualSink",
-                "rate=44100",
-                "latency_msec=200",
-            ], check=False)
+    bt_src = None
+    for _ in range(16):
+        sources = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True).stdout
+        for line in sources.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].startswith("bluez_source."):
+                bt_src = parts[1]
+                break
+        if bt_src:
+            break
+        time.sleep(0.5)
+    if bt_src:
+        subprocess.run(["pactl", "set-source-mute", bt_src, "0"], check=False)
+        subprocess.run(["pactl", "set-source-volume", bt_src, "100%"], check=False)
+        subprocess.run([
+            "pactl", "load-module", "module-loopback",
+            f"source={bt_src}",
+            "sink=SonosVirtualSink",
+            "rate=44100",
+            "latency_msec=200",
+        ], check=False)
 
 
 def on_bt_properties_changed(interface, changed, invalidated, path=None):
@@ -231,6 +315,7 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
     try:
         connected, _ = get_bt_devices()
         if is_conn and connected:
+            enforce_audio_only(connected.get("path"))
             route_bt_audio()
             if not STATE["playing"]:
                 apply_sonos_playback(True)
@@ -238,7 +323,6 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
             apply_sonos_playback(False)
     except Exception as e:
         print("D-Bus event handler error:", e, flush=True)
-
 
 
 def start_dbus_loop():
