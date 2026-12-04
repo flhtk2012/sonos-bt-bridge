@@ -287,15 +287,18 @@ def route_bt_audio():
 def on_bt_properties_changed(interface, changed, invalidated, path=None):
     if interface != "org.bluez.Device1" or "Connected" not in changed:
         return
+    if path and not str(path).startswith(ADAPTER_PATH + "/dev_"):
+        return
     is_conn = bool(changed["Connected"])
     try:
-        connected, _ = get_bt_devices()
-        if is_conn and connected:
+        if is_conn:
             route_bt_audio()
             if not STATE["playing"]:
                 apply_sonos_playback(True)
-        elif not is_conn and not connected and STATE["playing"]:
-            apply_sonos_playback(False)
+        else:
+            connected, _ = get_bt_devices()
+            if not connected and STATE["playing"]:
+                apply_sonos_playback(False)
     except Exception as e:
         print("D-Bus event handler error:", e, flush=True)
 
@@ -323,8 +326,14 @@ def start_dbus_loop():
         signal_name="PropertiesChanged",
         path_keyword="path",
     )
+    connected, _ = get_bt_devices()
+    if connected:
+        route_bt_audio()
+        if not STATE["playing"]:
+            apply_sonos_playback(True)
     mainloop = GLib.MainLoop()
     mainloop.run()
+
 
 app = Flask(__name__)
 CORS(app)
@@ -336,7 +345,7 @@ def stream_mp3():
         cmd = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
             "-f", "pulse", "-i", "SonosVirtualSink.monitor",
-            "-ac", "2", "-ar", "44100", "-b:a", "192k",
+            "-ac", "2", "-ar", "44100", "-b:a", "256k",
             "-f", "mp3", "pipe:1"
         ]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
@@ -418,13 +427,15 @@ def api_control():
                     soco.SoCo(ip).volume = CFG["rooms"][ip]["volume"]
                 except Exception:
                     pass
-            save_config()
     elif action == "save_setup":
         if "hostname" in data and data["hostname"].strip():
             CFG["hostname"] = data["hostname"].strip()
+        if "web_hostname" in data and data["web_hostname"].strip():
+            CFG["web_hostname"] = data["web_hostname"].strip()
         if "rooms" in data:
             CFG["rooms"] = data["rooms"]
         save_config()
+        publish_mdns()
         if STATE["powered"]:
             configure_adapter(True)
         if STATE["playing"]:
@@ -436,5 +447,7 @@ def api_control():
 
 if __name__ == "__main__":
     setup_pulseaudio()
+    publish_mdns()
     threading.Thread(target=start_dbus_loop, daemon=True).start()
     app.run(host="0.0.0.0", port=STREAM_PORT, threaded=True)
+
