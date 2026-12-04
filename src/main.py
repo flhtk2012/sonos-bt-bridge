@@ -431,7 +431,7 @@ def api_control():
         save_config()
         if STATE["powered"]:
             configure_adapter(True)
-        elif action == "play_pause":
+    elif action == "play_pause":
         active = [r for r in CFG.get("rooms", {}).values() if r.get("enabled")]
         if active:
             try:
@@ -460,6 +460,7 @@ def api_control():
                     soco.SoCo(ip).volume = CFG["rooms"][ip]["volume"]
                 except Exception:
                     pass
+            save_config()
     elif action == "save_setup":
         if "hostname" in data and data["hostname"].strip():
             CFG["hostname"] = data["hostname"].strip()
@@ -483,4 +484,3 @@ if __name__ == "__main__":
     publish_mdns()
     threading.Thread(target=start_dbus_loop, daemon=True).start()
     app.run(host="0.0.0.0", port=STREAM_PORT, threaded=True)
-
