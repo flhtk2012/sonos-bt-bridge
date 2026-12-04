@@ -54,8 +54,8 @@ def setup_pulseaudio():
     subprocess.run(["pactl", "set-default-sink", "SonosVirtualSink"], check=False)
     mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
     if "module-bluetooth-discover" not in mods:
-        subprocess.run(["pactl", "load-module", "module-bluetooth-discover", "headset=none"], check=False)
-
+                if "module-bluetooth-discover" not in mods:
+        subprocess.run(["pactl", "load-module", "module-bluetooth-discover"], check=False)
 
 
 def load_config():
