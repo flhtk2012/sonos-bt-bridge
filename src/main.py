@@ -21,6 +21,7 @@ DEFAULT_IP = os.getenv("SONOS_DEFAULT_IP", "")
 DEFAULT_NAME = os.getenv("SONOS_DEFAULT_NAME", "Default Sonos")
 DEFAULT_VOL = int(os.getenv("DEFAULT_VOLUME", "35"))
 BOOT_POWER = os.getenv("BT_BOOT_POWER", "false").lower() == "true"
+APP_VERSION = os.environ.get("APP_VERSION", "dev")
 
 mainloop = None
 
@@ -364,18 +365,29 @@ def stream_mp3():
 
 @app.route("/api/status")
 def api_status():
-    active, saved = get_bt_devices()
-    lan_ip = get_lan_ip()
+    connected, saved = get_bt_devices()
+    sonos_state = "STOPPED"
+    active = [r for r in CFG.get("rooms", {}).values() if r.get("enabled")]
+    for r in active:
+        try:
+            st = soco.SoCo(r["ip"]).get_current_transport_info().get("current_transport_state", "STOPPED")
+            if st in ("PLAYING", "PAUSED_PLAYBACK", "TRANSITIONING"):
+                sonos_state = st
+                break
+        except Exception:
+            pass
+    STATE["playing"] = sonos_state == "PLAYING"
     return jsonify({
+        "version": APP_VERSION,
         "state": STATE,
+        "sonos_state": sonos_state,
         "config": CFG,
-        "device": active,
+        "device": connected,
         "saved_devices": saved,
-        "mdns_url": f"http://{CFG['hostname']}.local:{TOMCAT_PORT}",
-        "ip_url": f"http://{lan_ip}:{TOMCAT_PORT}",
     })
-
-
+    
+    
+    
 @app.route("/api/discover")
 def api_discover():
     found = []
@@ -387,6 +399,9 @@ def api_discover():
             "model": z.speaker_info.get("model_name", "Sonos"),
         })
     return jsonify({"speakers": found})
+
+
+
 @app.route("/api/control", methods=["POST"])
 def api_control():
     data = request.json or {}
@@ -416,6 +431,24 @@ def api_control():
         save_config()
         if STATE["powered"]:
             configure_adapter(True)
+        elif action == "play_pause":
+        active = [r for r in CFG.get("rooms", {}).values() if r.get("enabled")]
+        if active:
+            try:
+                coord = soco.SoCo(active[0]["ip"]).group.coordinator
+                st = coord.get_current_transport_info().get("current_transport_state", "STOPPED")
+                if st == "PLAYING":
+                    coord.pause()
+                    STATE["playing"] = False
+                else:
+                    info = coord.get_current_track_info()
+                    if "/bt.mp3" in info.get("uri", ""):
+                        coord.play()
+                        STATE["playing"] = True
+                    else:
+                        apply_sonos_playback(True)
+            except Exception:
+                apply_sonos_playback(True)
     elif action == "room":
         ip = data.get("ip")
         if ip in CFG["rooms"]:

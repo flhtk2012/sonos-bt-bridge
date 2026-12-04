@@ -1,6 +1,6 @@
 services:
   sonos-bridge:
-    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.1.6}
+    image: ghcr.io/flhtk2012/sonos-bt-bridge:${IMAGE_TAG:-1.1.7}
     container_name: sonos-bridge
     restart: unless-stopped
     stop_grace_period: 15s
@@ -18,6 +18,8 @@ services:
       SONOS_DEFAULT_NAME: ${SONOS_DEFAULT_NAME:-Default Sonos}
       DEFAULT_VOLUME: ${DEFAULT_VOLUME:-35}
       BT_BOOT_POWER: ${BT_BOOT_POWER:-false}
+      APP_VERSION: ${IMAGE_TAG:-dev}
+      
     volumes:
       - ${APP_FOLDER}/config:/data/config
       - ${APP_FOLDER}/bluetooth:/var/lib/bluetooth

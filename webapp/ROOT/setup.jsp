@@ -20,6 +20,12 @@
     button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
     button.save { background: #16a34a; width: 100%; margin-top: 10px; padding: 10px; }
     button.danger { background: #ef4444; padding: 6px 10px; font-size: 0.82rem; }
+    button.danger:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+    .phone-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .phone-chip { display: flex; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 7px 8px; font-size: 0.82rem; gap: 6px; cursor: pointer; }
+    .phone-chip input[type=checkbox] { accent-color: #ef4444; flex-shrink: 0; margin: 0; }
+    .phone-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .ver { text-align: right; color: #64748b; font-size: 0.78rem; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -62,14 +68,20 @@
   </div>
 
   <div class="card">
-    <strong>Saved Phones</strong>
-    <div id="savedList" style="margin-top:10px;color:#94a3b8;font-size:0.9rem;">Loading saved phones...</div>
+    <div class="row" style="margin-top:0;">
+      <strong>Saved Phones</strong>
+      <button id="forgetBtn" class="danger" disabled onclick="forgetSelected()">Forget Selected</button>
+    </div>
+    <div id="savedList" style="margin-top:8px;color:#94a3b8;font-size:0.9rem;">Loading saved phones...</div>
   </div>
+
+  <div class="ver" id="verLabel"></div>
 </div>
 
 <script>
 const API = `${window.location.protocol}//${window.location.hostname}:8095/api`;
 let namesLoaded = false;
+const selectedPaths = new Set();
 
 async function apiPost(payload) {
   await fetch(`${API}/control`, {
@@ -89,23 +101,64 @@ async function saveNames() {
   alert('Saved! Bluetooth and .local names updated.');
 }
 
+function toggleSelect(path, checked) {
+  if (checked) {
+    selectedPaths.add(path);
+  } else {
+    selectedPaths.delete(path);
+  }
+  updateForgetBtn();
+}
+
+function updateForgetBtn() {
+  const btn = document.getElementById('forgetBtn');
+  const count = selectedPaths.size;
+  btn.disabled = count === 0;
+  btn.innerText = count > 0 ? `Forget Selected (${count})` : 'Forget Selected';
+}
+
+async function forgetSelected() {
+  const paths = Array.from(selectedPaths);
+  for (const path of paths) {
+    await fetch(`${API}/control`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ action: 'forget_device', path })
+    });
+    selectedPaths.delete(path);
+  }
+  updateForgetBtn();
+  refresh();
+}
+
 function renderSavedDevices(devs) {
   const el = document.getElementById('savedList');
+  const validPaths = new Set((devs || []).map(dv => dv.path));
+  for (const p of Array.from(selectedPaths)) {
+    if (!validPaths.has(p)) selectedPaths.delete(p);
+  }
+  updateForgetBtn();
   if (!devs || !devs.length) {
+    el.className = '';
     el.innerText = 'No saved phones yet.';
     return;
   }
+  el.className = 'phone-grid';
   el.innerHTML = devs.map(dv => `
-    <div class="row" style="border-bottom:1px solid #334155;padding:8px 0;">
-      <span><b>${dv.name}</b></span>
-      <button class="danger" onclick="apiPost({action:'forget_device',path:'${dv.path}'})">Forget</button>
-    </div>
+    <label class="phone-chip" title="${dv.name}">
+      <input type="checkbox" ${selectedPaths.has(dv.path) ? 'checked' : ''} onchange="toggleSelect('${dv.path}', this.checked)" />
+      <span>${dv.name}</span>
+    </label>
   `).join('');
 }
 
 async function refresh() {
   const res = await fetch(`${API}/status`);
   const d = await res.json();
+  if (d.version) {
+    const v = d.version.startsWith('v') ? d.version : `v${d.version}`;
+    document.getElementById('verLabel').innerText = `Version ${v}`;
+  }
   document.getElementById('powerToggle').checked = d.state.powered;
   document.getElementById('guestToggle').checked = d.config.guest_pairing;
   if (!namesLoaded) {

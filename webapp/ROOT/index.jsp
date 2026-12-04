@@ -12,15 +12,19 @@
     nav a { color: #94a3b8; text-decoration: none; padding: 9px 16px; border-radius: 8px; background: #1e293b; font-weight: 600; }
     nav a.active { background: #0284c7; color: #fff; }
     .card { background: #1e293b; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-    .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; gap: 8px; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
     .on { background: #166534; color: #bbf7d0; }
+    .paused { background: #854d0e; color: #fef08a; }
     .off { background: #334155; color: #cbd5e1; }
     input[type=range] { width: 100%; accent-color: #38bdf8; }
     button { background: #0284c7; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button.playbtn { background: #16a34a; min-width: 96px; }
+    button.pausebtn { background: #d97706; min-width: 96px; }
     button.save { background: #16a34a; width: 100%; margin-top: 10px; padding: 10px; }
-    details { margin-top: 8px; }
+    details { margin-top: 4px; }
     summary { cursor: pointer; color: #38bdf8; font-weight: 600; padding: 4px 0; }
+    .ver { text-align: right; color: #64748b; font-size: 0.78rem; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -33,7 +37,10 @@
   <div class="card">
     <div class="row">
       <strong>Active Speakers &amp; Volume</strong>
-      <span id="statusBadge" class="badge off">Idle</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="statusBadge" class="badge off">Idle</span>
+        <button id="playPauseBtn" class="playbtn" onclick="apiPost({action:'play_pause'})">&#9654; Play</button>
+      </div>
     </div>
     <div id="roomList" style="color:#94a3b8;font-size:0.9rem;">Loading speakers...</div>
   </div>
@@ -49,6 +56,8 @@
       <button id="saveScanBtn" class="save" style="display:none;" onclick="saveScannedRooms()">Save Selected Speakers</button>
     </details>
   </div>
+
+  <div class="ver" id="verLabel"></div>
 </div>
 
 <script>
@@ -125,14 +134,29 @@ async function saveScannedRooms() {
 async function refresh() {
   const res = await fetch(`${API}/status`);
   const d = await res.json();
+  if (d.version) {
+    const v = d.version.startsWith('v') ? d.version : `v${d.version}`;
+    document.getElementById('verLabel').innerText = `Version ${v}`;
+  }
   savedRooms = d.config.rooms || {};
   const badge = document.getElementById('statusBadge');
-  if (d.state.playing && d.device) {
+  const ppBtn = document.getElementById('playPauseBtn');
+  const st = d.sonos_state || (d.state.playing ? 'PLAYING' : 'STOPPED');
+  if (st === 'PLAYING') {
     badge.className = 'badge on';
-    badge.innerText = `Streaming: ${d.device.name}`;
+    badge.innerText = d.device ? `Playing: ${d.device.name}` : 'Playing';
+    ppBtn.className = 'pausebtn';
+    ppBtn.innerHTML = '&#10074;&#10074; Pause';
+  } else if (st === 'PAUSED_PLAYBACK') {
+    badge.className = 'badge paused';
+    badge.innerText = 'Paused';
+    ppBtn.className = 'playbtn';
+    ppBtn.innerHTML = '&#9654; Play';
   } else {
     badge.className = 'badge off';
     badge.innerText = 'Idle';
+    ppBtn.className = 'playbtn';
+    ppBtn.innerHTML = '&#9654; Play';
   }
   if (!document.querySelector('input[type=range]:active')) {
     renderActiveRooms(savedRooms);
