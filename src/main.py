@@ -206,7 +206,7 @@ def get_bt_devices():
     return connected, saved
 
 
-def apply_sonos_playback(start=True):
+def apply_sonos_playback(start=True, clear_uri=False):
     rooms = CFG.get("rooms", {})
     active = [r for r in rooms.values() if r.get("enabled")]
     inactive = [r for r in rooms.values() if not r.get("enabled")]
@@ -220,7 +220,12 @@ def apply_sonos_playback(start=True):
     if not active or not start:
         for r in active:
             try:
-                soco.SoCo(r["ip"]).stop()
+                spk = soco.SoCo(r["ip"])
+                spk.stop()
+                if clear_uri:
+                    spk.group.coordinator.avTransport.SetAVTransportURI(
+                        [("InstanceID", 0), ("CurrentURI", ""), ("CurrentURIMetaData", "")]
+                    )
             except Exception:
                 pass
         STATE["playing"] = False
@@ -331,13 +336,22 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
 
 def bt_watchdog_loop():
     idle_since = None
+    disconnected_since = None
     while True:
-        time.sleep(15)
+        time.sleep(5)
         try:
             connected, _ = get_bt_devices()
             if not connected:
                 idle_since = None
+                if STATE["playing"]:
+                    apply_sonos_playback(False)
+                if disconnected_since is None:
+                    disconnected_since = time.time()
+                elif IDLE_TIMEOUT_SEC > 0 and (time.time() - disconnected_since) >= IDLE_TIMEOUT_SEC:
+                    apply_sonos_playback(False, clear_uri=True)
+                    disconnected_since = None
                 continue
+            disconnected_since = None
             sources = subprocess.run(
                 ["pactl", "list", "short", "sources"],
                 capture_output=True, text=True
@@ -348,13 +362,19 @@ def bt_watchdog_loop():
             )
             if bt_running:
                 idle_since = None
+                if not STATE["playing"]:
+                    route_bt_audio()
+                    apply_sonos_playback(True)
             else:
                 if idle_since is None:
                     idle_since = time.time()
-                elif IDLE_TIMEOUT_SEC > 0 and (time.time() - idle_since) >= IDLE_TIMEOUT_SEC:
+                elapsed = time.time() - idle_since
+                if elapsed >= 30 and STATE["playing"]:
+                    apply_sonos_playback(False)
+                if IDLE_TIMEOUT_SEC > 0 and elapsed >= IDLE_TIMEOUT_SEC:
                     print(f"Auto-disconnecting idle BT device: {connected['name']}", flush=True)
                     disconnect_other_devices()
-                    apply_sonos_playback(False)
+                    apply_sonos_playback(False, clear_uri=True)
                     idle_since = None
         except Exception:
             pass
