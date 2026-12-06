@@ -22,6 +22,8 @@ DEFAULT_NAME = os.getenv("SONOS_DEFAULT_NAME", "Default Sonos")
 DEFAULT_VOL = int(os.getenv("DEFAULT_VOLUME", "35"))
 BOOT_POWER = os.getenv("BT_BOOT_POWER", "false").lower() == "true"
 APP_VERSION = os.environ.get("APP_VERSION", "dev")
+IDLE_TIMEOUT_SEC = int(os.getenv("BT_IDLE_TIMEOUT_MIN", "15")) * 60
+
 
 mainloop = None
 
@@ -285,6 +287,28 @@ def route_bt_audio():
         ], check=False)
 
 
+def disconnect_other_devices(keep_path=None):
+    bus = dbus.SystemBus()
+    objs = dbus.Interface(
+        bus.get_object("org.bluez", "/"),
+        "org.freedesktop.DBus.ObjectManager",
+    ).GetManagedObjects()
+    prefix = ADAPTER_PATH + "/dev_"
+    for path, ifaces in objs.items():
+        p = str(path)
+        if not p.startswith(prefix) or (keep_path and p == str(keep_path)):
+            continue
+        dev = ifaces.get("org.bluez.Device1")
+        if dev and bool(dev.get("Connected", False)):
+            try:
+                dbus.Interface(
+                    bus.get_object("org.bluez", p),
+                    "org.bluez.Device1",
+                ).Disconnect()
+            except Exception:
+                pass
+
+
 def on_bt_properties_changed(interface, changed, invalidated, path=None):
     if interface != "org.bluez.Device1" or "Connected" not in changed:
         return
@@ -293,6 +317,7 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
     is_conn = bool(changed["Connected"])
     try:
         if is_conn:
+            disconnect_other_devices(keep_path=path)
             route_bt_audio()
             if not STATE["playing"]:
                 apply_sonos_playback(True)
@@ -302,6 +327,37 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
                 apply_sonos_playback(False)
     except Exception as e:
         print("D-Bus event handler error:", e, flush=True)
+
+
+def bt_watchdog_loop():
+    idle_since = None
+    while True:
+        time.sleep(15)
+        try:
+            connected, _ = get_bt_devices()
+            if not connected:
+                idle_since = None
+                continue
+            sources = subprocess.run(
+                ["pactl", "list", "short", "sources"],
+                capture_output=True, text=True
+            ).stdout
+            bt_running = any(
+                "bluez_source." in line and "RUNNING" in line
+                for line in sources.splitlines()
+            )
+            if bt_running:
+                idle_since = None
+            else:
+                if idle_since is None:
+                    idle_since = time.time()
+                elif IDLE_TIMEOUT_SEC > 0 and (time.time() - idle_since) >= IDLE_TIMEOUT_SEC:
+                    print(f"Auto-disconnecting idle BT device: {connected['name']}", flush=True)
+                    disconnect_other_devices()
+                    apply_sonos_playback(False)
+                    idle_since = None
+        except Exception:
+            pass
 
 
 def start_dbus_loop():
@@ -483,4 +539,5 @@ if __name__ == "__main__":
     setup_pulseaudio()
     publish_mdns()
     threading.Thread(target=start_dbus_loop, daemon=True).start()
+    threading.Thread(target=bt_watchdog_loop, daemon=True).start()
     app.run(host="0.0.0.0", port=STREAM_PORT, threaded=True)
