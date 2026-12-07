@@ -52,7 +52,6 @@ def setup_pulseaudio():
             "pactl", "load-module", "module-null-sink",
             "sink_name=SonosVirtualSink",
             "rate=44100",
-            "latency_msec=40",
             "sink_properties=device.description=SonosVirtualSink"
         ], check=False)
     subprocess.run(["pactl", "set-default-sink", "SonosVirtualSink"], check=False)
