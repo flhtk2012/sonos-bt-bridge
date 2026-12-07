@@ -550,7 +550,7 @@ def api_control():
             configure_adapter(True)
         if STATE["playing"]:
             apply_sonos_playback(True)
-    if STATE["playing"] and action == "room":
+    if STATE["playing"] and action == "room" and "enabled" in data:
         apply_sonos_playback(True)
     return jsonify({"status": "ok"})
 
