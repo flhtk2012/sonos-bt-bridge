@@ -424,9 +424,8 @@ def stream_mp3():
     def generate():
         cmd = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-fflags", "nobuffer", "-flags", "low_delay",
-            "-f", "pulse", "-fragment_size", "1024", "-i", "SonosVirtualSink.monitor",
-            "-ac", "2", "-ar", "44100", "-b:a", "160k",
+            "-f", "pulse", "-i", "SonosVirtualSink.monitor",
+            "-ac", "2", "-ar", "44100", "-b:a", "192k",
             "-flush_packets", "1",
             "-f", "mp3", "pipe:1"
         ]
