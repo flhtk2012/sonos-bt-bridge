@@ -238,7 +238,8 @@ def apply_sonos_playback(start=True, clear_uri=False):
             c = soco.SoCo(r["ip"]).group.coordinator
             if c.ip_address in {x["ip"] for x in active}:
                 info = c.get_current_track_info()
-                if stream_url in info.get("uri", ""):
+                t_state = c.get_current_transport_info().get("current_transport_state", "")
+                if stream_url in info.get("uri", "") and t_state == "PLAYING":
                     coord = c
                     break
         except Exception:
@@ -326,8 +327,7 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
         if is_conn:
             disconnect_other_devices(keep_path=path)
             route_bt_audio()
-            if not STATE["playing"]:
-                apply_sonos_playback(True)
+            apply_sonos_playback(True)
         else:
             connected, _ = get_bt_devices()
             if not connected and STATE["playing"]:
@@ -364,9 +364,8 @@ def bt_watchdog_loop():
             )
             if bt_running:
                 idle_since = None
-                if not STATE["playing"]:
-                    route_bt_audio()
-                    apply_sonos_playback(True)
+                route_bt_audio()
+                apply_sonos_playback(True)
             else:
                 if idle_since is None:
                     idle_since = time.time()
