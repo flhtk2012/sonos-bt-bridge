@@ -41,7 +41,7 @@ sono-bt-bridge/
 Copy `.env.example` to a site-specific file on your workstation (e.g., `lab.env`, `fl.env`, `mi.env`, `oh.env` — automatically ignored by `.gitignore`) and fill in your site's values:
 
 ```env
-IMAGE_TAG=1.0.0
+IMAGE_TAG=1.2.7
 TZ=America/New_York
 PUID=1000
 PGID=100
@@ -51,7 +51,8 @@ TOMCAT_PORT=8088
 STREAM_PORT=8095
 SONOS_DEFAULT_IP=
 SONOS_DEFAULT_NAME=Default Sonos
-DEFAULT_VOLUME=35
+DEFAULT_VOLUME=20
+BT_IDLE_TIMEOUT_MIN=15
 BT_BOOT_POWER=false
 ```
 
