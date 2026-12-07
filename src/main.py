@@ -19,7 +19,7 @@ STREAM_PORT = int(os.getenv("STREAM_PORT", "8095"))
 TOMCAT_PORT = int(os.getenv("TOMCAT_PORT", "8088"))
 DEFAULT_IP = os.getenv("SONOS_DEFAULT_IP", "")
 DEFAULT_NAME = os.getenv("SONOS_DEFAULT_NAME", "Default Sonos")
-DEFAULT_VOL = int(os.getenv("DEFAULT_VOLUME", "35"))
+DEFAULT_VOL = int(os.getenv("DEFAULT_VOLUME", "20"))
 BOOT_POWER = os.getenv("BT_BOOT_POWER", "false").lower() == "true"
 APP_VERSION = os.environ.get("APP_VERSION", "dev")
 IDLE_TIMEOUT_SEC = int(os.getenv("BT_IDLE_TIMEOUT_MIN", "15")) * 60
