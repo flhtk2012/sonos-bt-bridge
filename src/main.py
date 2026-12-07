@@ -338,22 +338,20 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
 
 def bt_watchdog_loop():
     idle_since = None
-    disconnected_since = None
+    was_running = False
+    had_bt_session = False
     while True:
         time.sleep(5)
         try:
             connected, _ = get_bt_devices()
             if not connected:
                 idle_since = None
-                if STATE["playing"]:
-                    apply_sonos_playback(False)
-                if disconnected_since is None:
-                    disconnected_since = time.time()
-                elif IDLE_TIMEOUT_SEC > 0 and (time.time() - disconnected_since) >= IDLE_TIMEOUT_SEC:
+                was_running = False
+                if had_bt_session:
                     apply_sonos_playback(False, clear_uri=True)
-                    disconnected_since = None
+                    had_bt_session = False
                 continue
-            disconnected_since = None
+            had_bt_session = True
             sources = subprocess.run(
                 ["pactl", "list", "short", "sources"],
                 capture_output=True, text=True
@@ -364,9 +362,12 @@ def bt_watchdog_loop():
             )
             if bt_running:
                 idle_since = None
-                route_bt_audio()
-                apply_sonos_playback(True)
+                if not was_running:
+                    route_bt_audio()
+                    apply_sonos_playback(True)
+                was_running = True
             else:
+                was_running = False
                 if idle_since is None:
                     idle_since = time.time()
                 elapsed = time.time() - idle_since
@@ -376,6 +377,7 @@ def bt_watchdog_loop():
                     print(f"Auto-disconnecting idle BT device: {connected['name']}", flush=True)
                     disconnect_other_devices()
                     apply_sonos_playback(False, clear_uri=True)
+                    had_bt_session = False
                     idle_since = None
         except Exception:
             pass
