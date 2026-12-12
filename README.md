@@ -41,7 +41,7 @@ sono-bt-bridge/
 Copy `.env.example` to a site-specific file on your workstation (e.g., `site1.env`, `site1.env`, `site1.env`, `site1.env` — automatically ignored by `.gitignore`) and fill in your site's values:
 
 ```env
-IMAGE_TAG=1.2.7
+IMAGE_TAG=latest
 TZ=America/New_York
 PUID=1000
 PGID=100
