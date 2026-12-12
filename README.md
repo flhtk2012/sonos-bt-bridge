@@ -38,7 +38,7 @@ sono-bt-bridge/
 ## Portainer Deployment Guide
 
 ### 1. Prepare Your Site `.env` File Locally
-Copy `.env.example` to a site-specific file on your workstation (e.g., `lab.env`, `fl.env`, `mi.env`, `oh.env` — automatically ignored by `.gitignore`) and fill in your site's values:
+Copy `.env.example` to a site-specific file on your workstation (e.g., `site1.env`, `site1.env`, `site1.env`, `site1.env` — automatically ignored by `.gitignore`) and fill in your site's values:
 
 ```env
 IMAGE_TAG=1.2.7
