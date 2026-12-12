@@ -1,0 +1,17 @@
+{
+  "name": "Sonos Bluetooth Bridge",
+  "short_name": "Sonos BT",
+  "start_url": "/index.jsp",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
