@@ -17,8 +17,6 @@ BT_ADAPTER = os.getenv("BT_ADAPTER", "hci0")
 ADAPTER_PATH = f"/org/bluez/{BT_ADAPTER}"
 STREAM_PORT = int(os.getenv("STREAM_PORT", "8095"))
 TOMCAT_PORT = int(os.getenv("TOMCAT_PORT", "8088"))
-DEFAULT_IP = os.getenv("SONOS_DEFAULT_IP", "")
-DEFAULT_NAME = os.getenv("SONOS_DEFAULT_NAME", "Default Sonos")
 DEFAULT_VOL = int(os.getenv("DEFAULT_VOLUME", "20"))
 BOOT_POWER = os.getenv("BT_BOOT_POWER", "false").lower() == "true"
 APP_VERSION = os.environ.get("APP_VERSION", "dev")
@@ -65,18 +63,15 @@ def load_config():
     if os.path.exists(CONFIG_PATH):
         try:
             with open(CONFIG_PATH, "r") as f:
-                return json.load(f)
+                cfg = json.load(f)
+            if BRIDGE_HOSTNAME and cfg.get("hostname") != BRIDGE_HOSTNAME:
+                cfg["hostname"] = BRIDGE_HOSTNAME
+                cfg.pop("web_hostname", None)
+                save_config(cfg)
+            return cfg
         except Exception:
             pass
-    rooms = {}
-    if DEFAULT_IP:
-        rooms[DEFAULT_IP] = {
-            "name": DEFAULT_NAME,
-            "ip": DEFAULT_IP,
-            "enabled": True,
-            "volume": DEFAULT_VOL,
-        }
-    cfg = {"hostname": BRIDGE_HOSTNAME, "guest_pairing": True, "rooms": rooms}
+    cfg = {"hostname": BRIDGE_HOSTNAME, "guest_pairing": True, "rooms": {}}
     save_config(cfg)
     return cfg
 
