@@ -32,4 +32,7 @@ RUN chmod +x /entrypoint.sh
 
 EXPOSE 8088 8095
 
+ARG APP_VERSION=1.2.9
+ENV APP_VERSION=${APP_VERSION}
+
 ENTRYPOINT ["/entrypoint.sh"]

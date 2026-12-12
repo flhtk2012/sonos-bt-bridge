@@ -16,7 +16,6 @@ services:
       STREAM_PORT: ${STREAM_PORT:-8095}
       DEFAULT_VOLUME: ${DEFAULT_VOLUME:-20}
       BT_BOOT_POWER: ${BT_BOOT_POWER:-false}
-      APP_VERSION: ${IMAGE_TAG:-dev}
       
     volumes:
       - ${APP_FOLDER}/config:/data/config
