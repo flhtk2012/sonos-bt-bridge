@@ -144,9 +144,15 @@ function toggleSelect(path, checked) {
   updateForgetBtn();
 }
 
+let radioPowered = false;
 function updateForgetBtn() {
   const btn = document.getElementById('forgetBtn');
   const count = selectedPaths.size;
+  if (!radioPowered) {
+    btn.disabled = true;
+    btn.innerText = 'Turn Radio ON to Forget';
+    return;
+  }
   btn.disabled = count === 0;
   btn.innerText = count > 0 ? `Forget Selected (${count})` : 'Forget Selected';
 }
@@ -188,7 +194,7 @@ function renderSavedDevices(devs) {
 
 async function refresh() {
   const res = await fetch(`${API}/status`);
-  const d = await res.json();
+  const d = await res.json(); radioPowered = !!d.powered; updateForgetBtn();
   const wl = document.getElementById('webUrlLink');
   const ll = document.getElementById('lanUrlLink');
   if (wl) {
