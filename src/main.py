@@ -461,6 +461,8 @@ def api_status():
     STATE["playing"] = sonos_state == "PLAYING"
     return jsonify({
         "version": APP_VERSION,
+        "web_url": get_access_urls()[0],
+        "lan_url": get_access_urls()[1],
         "state": STATE,
         "sonos_state": sonos_state,
         "config": CFG,
@@ -503,11 +505,27 @@ def api_control():
     elif action == "forget_device":
         path = data.get("path")
         if path:
-            adapter = dbus.Interface(
-                dbus.SystemBus().get_object("org.bluez", ADAPTER_PATH),
-                "org.bluez.Adapter1",
-            )
-            adapter.RemoveDevice(dbus.ObjectPath(path))
+            bus = dbus.SystemBus()
+            mac = ""
+            try:
+                dev_obj = bus.get_object("org.bluez", path)
+                props = dbus.Interface(dev_obj, "org.freedesktop.DBus.Properties")
+                mac = str(props.Get("org.bluez.Device1", "Address"))
+                props.Set("org.bluez.Device1", "Trusted", dbus.Boolean(False))
+                dbus.Interface(dev_obj, "org.bluez.Device1").Disconnect()
+            except Exception:
+                pass
+            adapter_path = path.rsplit("/", 1)[0] if "/dev_" in path else ADAPTER_PATH
+            try:
+                adapter = dbus.Interface(
+                    bus.get_object("org.bluez", adapter_path),
+                    "org.bluez.Adapter1",
+                )
+                adapter.RemoveDevice(dbus.ObjectPath(path))
+            except Exception as e:
+                print("RemoveDevice D-Bus fallback:", e, flush=True)
+                if mac:
+                    subprocess.run(["bluetoothctl", "remove", mac], check=False)
     elif action == "toggle_guest":
         CFG["guest_pairing"] = bool(data.get("enabled", True))
         save_config()

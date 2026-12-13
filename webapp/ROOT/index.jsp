@@ -69,6 +69,28 @@
     </details>
   </div>
 
+  
+  <div class="card">
+    <details>
+      <summary>Quick Access &amp; Phone Shortcut</summary>
+      <div style="margin-top:10px;font-size:0.88rem;color:#cbd5e1;">
+        <div class="row">
+          <span>Local Address:</span>
+          <a id="webUrlLink" href="#" style="color:#38bdf8;font-weight:600;text-decoration:none;">Loading...</a>
+        </div>
+        <div class="row">
+          <span>Direct IP:</span>
+          <a id="lanUrlLink" href="#" style="color:#94a3b8;text-decoration:none;">Loading...</a>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="button" onclick="copyBridgeUrl()" style="flex:1;">Copy Link</button>
+        </div>
+        <div id="copyMsg" style="color:#4ade80;font-size:0.8rem;margin-top:6px;display:none;">Link copied!</div>
+        <div style="color:#94a3b8;font-size:0.78rem;margin-top:8px;">Tip: Open on your phone and tap <strong>Add to Home Screen</strong> for a full-screen <strong>Sonos BT</strong> app icon.</div>
+      </div>
+    </details>
+  </div>
+
   <div class="ver" id="verLabel"></div>
 </div>
 
@@ -114,6 +136,17 @@ async function scanSonos() {
   btn.innerText = 'Scanning...';
   const res = await fetch(`${API}/discover`);
   const d = await res.json();
+  const wl = document.getElementById('webUrlLink');
+  const ll = document.getElementById('lanUrlLink');
+  if (wl) {
+    const u = d.web_url || `${window.location.protocol}//${window.location.host}`;
+    wl.href = u; wl.innerText = u;
+  }
+  if (ll) {
+    const lu = d.lan_url || `${window.location.protocol}//${window.location.host}`;
+    ll.href = lu; ll.innerText = lu;
+  }
+
   const wb = document.getElementById('audioWarnBanner');
   const wt = document.getElementById('audioWarnText');
   if (wb && wt) {
@@ -185,6 +218,15 @@ async function refresh() {
     renderActiveRooms(savedRooms);
   }
 }
+
+function copyBridgeUrl() {
+  const wl = document.getElementById('webUrlLink');
+  if (!wl) return;
+  navigator.clipboard?.writeText(wl.innerText);
+  const m = document.getElementById('copyMsg');
+  if (m) { m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 2000); }
+}
+
 refresh();
 setInterval(refresh, 3000);
 </script>
