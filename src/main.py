@@ -269,11 +269,15 @@ def apply_sonos_playback(start=True, clear_uri=False):
     STATE["playing"] = True
 
 
-def route_bt_audio():
+def route_bt_audio(force=False):
     mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
-    for line in mods.splitlines():
-        if "module-loopback" in line:
-            subprocess.run(["pactl", "unload-module", line.split()[0]], check=False)
+    has_loopback = any("module-loopback" in line for line in mods.splitlines())
+    if has_loopback and not force:
+        return
+    if force:
+        for line in mods.splitlines():
+            if "module-loopback" in line:
+                subprocess.run(["pactl", "unload-module", line.split()[0]], check=False)
     bt_src = None
     for _ in range(16):
         sources = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True).stdout
@@ -293,9 +297,9 @@ def route_bt_audio():
             f"source={bt_src}",
             "sink=SonosVirtualSink",
             "rate=44100",
-            "latency_msec=40",
-            "max_latency_msec=120",
-            "adjust_time=1",
+            "latency_msec=200",
+            "max_latency_msec=500",
+            "adjust_time=0",
         ], check=False)
 
 
@@ -330,7 +334,7 @@ def on_bt_properties_changed(interface, changed, invalidated, path=None):
     try:
         if is_conn:
             disconnect_other_devices(keep_path=path)
-            route_bt_audio()
+            route_bt_audio(force=True)
             apply_sonos_playback(True)
         else:
             connected, _ = get_bt_devices()
