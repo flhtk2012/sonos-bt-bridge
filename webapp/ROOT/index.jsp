@@ -41,6 +41,11 @@
     <a href="setup.jsp">Bluetooth</a>
   </nav>
 
+  <div id="audioWarnBanner" class="card" style="display:none;background:#78350f;border:1px solid #f59e0b;color:#fef3c7;font-size:0.88rem;">
+    ⚠️ <strong>Media Audio Inactive:</strong> <span id="audioWarnText"></span>
+  </div>
+
+
   <div class="card">
     <div class="row">
       <strong>Active Speakers &amp; Volume</strong>
@@ -109,6 +114,17 @@ async function scanSonos() {
   btn.innerText = 'Scanning...';
   const res = await fetch(`${API}/discover`);
   const d = await res.json();
+  const wb = document.getElementById('audioWarnBanner');
+  const wt = document.getElementById('audioWarnText');
+  if (wb && wt) {
+    if (d.device && d.device.connected && d.device.audio_ready === false) {
+      wt.innerText = `${d.device.name} is connected without Media Audio. On your phone's Bluetooth settings for this bridge, turn Audio (Media) ON and Calls (Phone) OFF.`;
+      wb.style.display = 'block';
+    } else {
+      wb.style.display = 'none';
+    }
+  }
+
   discoveredRooms = d.speakers || [];
   const box = document.getElementById('scanResults');
   if (!discoveredRooms.length) {

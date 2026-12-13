@@ -42,6 +42,11 @@
     <a href="setup.jsp" class="active">Bluetooth</a>
   </nav>
 
+  <div id="audioWarnBanner" class="card" style="display:none;background:#78350f;border:1px solid #f59e0b;color:#fef3c7;font-size:0.88rem;">
+    ⚠️ <strong>Media Audio Inactive:</strong> <span id="audioWarnText"></span>
+  </div>
+
+
   <div class="card">
     <div class="row">
       <strong>Bluetooth Radio</strong>
@@ -162,6 +167,17 @@ function renderSavedDevices(devs) {
 async function refresh() {
   const res = await fetch(`${API}/status`);
   const d = await res.json();
+  const wb = document.getElementById('audioWarnBanner');
+  const wt = document.getElementById('audioWarnText');
+  if (wb && wt) {
+    if (d.device && d.device.connected && d.device.audio_ready === false) {
+      wt.innerText = `${d.device.name} is connected without Media Audio. On your phone's Bluetooth settings for this bridge, turn Audio (Media) ON and Calls (Phone) OFF.`;
+      wb.style.display = 'block';
+    } else {
+      wb.style.display = 'none';
+    }
+  }
+
   if (d.version) {
     const v = d.version.startsWith('v') ? d.version : `v${d.version}`;
     document.getElementById('verLabel').innerText = `Version ${v}`;

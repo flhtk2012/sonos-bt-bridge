@@ -55,7 +55,7 @@ def setup_pulseaudio():
     subprocess.run(["pactl", "set-default-sink", "SonosVirtualSink"], check=False)
     mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
     if "module-bluetooth-discover" not in mods:
-        subprocess.run(["pactl", "load-module", "module-bluetooth-discover"], check=False)
+        subprocess.run(["pactl", "load-module", "module-bluetooth-discover", "headset=ofono"], check=False)
 
 
 
@@ -107,14 +107,19 @@ AGENT_PATH = "/org/bluez/ContainerAgent"
 
 class AutoPairAgent(dbus.service.Object):
     def _trust(self, device):
-        if not CFG.get("guest_pairing", True):
-            raise dbus.exceptions.DBusException(
-                "org.bluez.Error.Rejected", "Guest pairing disabled"
-            )
         props = dbus.Interface(
             dbus.SystemBus().get_object("org.bluez", device),
             "org.freedesktop.DBus.Properties",
         )
+        is_paired = False
+        try:
+            is_paired = bool(props.Get("org.bluez.Device1", "Paired"))
+        except Exception:
+            pass
+        if not is_paired and not CFG.get("guest_pairing", True):
+            raise dbus.exceptions.DBusException(
+                "org.bluez.Error.Rejected", "Guest pairing disabled"
+            )
         props.Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
 
     @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
@@ -197,6 +202,8 @@ def get_bt_devices():
         if info["paired"] or info["connected"]:
             saved.append(info)
         if info["connected"]:
+            srcs = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True).stdout
+            info["audio_ready"] = ("bluez_source." in srcs)
             connected = info
     return connected, saved
 

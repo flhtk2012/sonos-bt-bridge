@@ -17,6 +17,8 @@ if [ ! -S /var/run/dbus/system_bus_socket ]; then
   rm -f /var/run/dbus/pid
   dbus-daemon --system --fork
   avahi-daemon --daemonize --no-chroot || true
+  mkdir -p /etc/bluetooth
+  printf '[General]\nDisable = Headset,Gateway\n' > /etc/bluetooth/main.conf
   bluetoothd --nodetach &
   BT_PID=$!
 fi
@@ -44,6 +46,8 @@ if [ ! -S /run/dbus/system_bus_socket ]; then
   rm -f /run/dbus/pid
   dbus-daemon --system --fork
   avahi-daemon --daemonize --no-chroot || true
+  mkdir -p /etc/bluetooth
+  printf '[General]\nDisable = Headset,Gateway\n' > /etc/bluetooth/main.conf
   bluetoothd --nodetach &
   BT_PID=$!
 fi
