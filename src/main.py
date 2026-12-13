@@ -56,6 +56,8 @@ def setup_pulseaudio():
     mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
     if "module-bluetooth-discover" not in mods:
         subprocess.run(["pactl", "load-module", "module-bluetooth-discover", "headset=ofono"], check=False)
+    if "module-bluetooth-policy" not in mods:
+        subprocess.run(["pactl", "load-module", "module-bluetooth-policy"], check=False)
 
 
 
@@ -358,6 +360,8 @@ def bt_watchdog_loop():
                 ["pactl", "list", "short", "sources"],
                 capture_output=True, text=True
             ).stdout
+            if any("bluez_source." in line for line in sources.splitlines()):
+                route_bt_audio()
             bt_running = any(
                 "bluez_source." in line and "RUNNING" in line
                 for line in sources.splitlines()
