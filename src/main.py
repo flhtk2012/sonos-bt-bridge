@@ -461,8 +461,8 @@ def api_status():
     STATE["playing"] = sonos_state == "PLAYING"
     return jsonify({
         "version": APP_VERSION,
-        "web_url": get_access_urls()[0],
-        "lan_url": get_access_urls()[1],
+        "web_url": f"http://{CFG.get('hostname', BRIDGE_HOSTNAME)}.local" + (f":{TOMCAT_PORT}" if str(TOMCAT_PORT) != "80" else ""),
+        "lan_url": f"http://{get_lan_ip()}" + (f":{TOMCAT_PORT}" if str(TOMCAT_PORT) != "80" else ""),
         "state": STATE,
         "sonos_state": sonos_state,
         "config": CFG,
