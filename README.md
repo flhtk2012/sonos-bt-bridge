@@ -10,9 +10,8 @@ Multi-architecture Bluetooth-to-Sonos audio bridge with a Tomcat web interface (
 ## Key Features
 
 - **Broad Linux & Hardware Compatibility:** Multi-arch Docker image (`linux/arm64`, `linux/arm/v7`, `linux/amd64`) runs on Raspberry Pi nodes or standard x86_64 Linux hosts with zero host OS audio hacks.
-- **Full-Screen Phone Shortcut (PWA):** Includes a Web App Manifest and custom icons so iOS and Android users can tap **Add to Home Screen** for a standalone, one-tap app icon without browser bars.
 - **Phone Home Screen App (PWA):** Includes a web manifest and custom icons so Android and iPhone users can pin **Sonos BT** directly to their Home Screen for one-tap, full-screen control without browser address bars.
-- **Persistent Site State:** Saves house room settings (config/) and BlueZ paired device keys (luetooth/) on external NAS storage.
+- **Persistent Site State:** Saves house room settings (config/) and BlueZ paired device keys (`b`bluetooth/``) on external NAS storage.
 
 ## Supported Platforms
 Runs on any modern Linux Docker host (linux/arm64, linux/arm/v7, linux/amd64) with Bluetooth hardware and D-Bus—including Raspberry Pi OS, Debian, Ubuntu, and OpenMediaVault + Portainer.
@@ -20,12 +19,12 @@ Runs on any modern Linux Docker host (linux/arm64, linux/arm/v7, linux/amd64) wi
 ## Portainer Deployment Guide
 1. Copy .env.example to a site file (e.g., site1.env, site2.env — ignored by .gitignore) and set APP_FOLDER, BRIDGE_HOSTNAME=sonos, TOMCAT_PORT=80, and IMAGE_TAG=latest.
 2. In Portainer, create a stack named sonos-bridge, paste docker-compose.yml, load your .env file, and deploy.
-3. Open http://sonos.local (or http://<HOST-IP>/setup.jsp), click **Scan Network**, select your rooms, and save.
+3. Open http://sonos.local (or ``http://<HOST-IP>`/setup.jsp`), click **Scan Network**, select your rooms, and save.
 
 ## Adding the Phone Home Screen Shortcut
-1. Open http://sonos.local (or http://<HOST-IP>) in your mobile browser.
+1. Open http://sonos.local (or `http://<HOST-IP>`) in your mobile browser.
 2. **iPhone (Safari):** Tap **Share** -> **Add to Home Screen** -> **Add**.
 3. **Android (Chrome):** Tap **⋮** -> **Add to Home screen** -> **Add**.
 
 ## Backup & Restore
-All persistent state resides in ${APP_FOLDER}/config/settings.json and ${APP_FOLDER}/bluetooth/. Standard backups of ${APP_FOLDER} capture 100% of your configuration and paired phones.
+All persistent state resides in ${APP_FOLDER}/config/settings.json and ${APP_FOLDER}/b`bluetooth/`. Standard backups of ${APP_FOLDER} capture 100% of your configuration and paired phones.
