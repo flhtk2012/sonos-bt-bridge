@@ -194,7 +194,7 @@ function renderSavedDevices(devs) {
 
 async function refresh() {
   const res = await fetch(`${API}/status`);
-  const d = await res.json(); radioPowered = !!d.powered; updateForgetBtn();
+  const d = await res.json(); radioPowered = !!(d.state && d.state.powered); updateForgetBtn();
   const wl = document.getElementById('webUrlLink');
   const ll = document.getElementById('lanUrlLink');
   if (wl) {
